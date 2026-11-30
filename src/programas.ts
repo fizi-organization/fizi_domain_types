@@ -64,7 +64,6 @@ export interface ProgramaPacienteDia {
   id: number;
   weekday: string;
   dia_da_semana: number;
-  data_agendada: string | null;
   titulo: string;
   status: StatusDiaProgramaPaciente;
   ordem: number;
@@ -76,8 +75,6 @@ export interface ProgramaPacienteResumo {
   titulo: string;
   foco: string | null;
   status: StatusProgramaPaciente;
-  data_agendada: string | null;
-  treino_status: StatusDiaProgramaPaciente;
   paciente_nome: string;
   preset_origem_titulo: string | null;
   updated_at: string;
@@ -91,8 +88,6 @@ export interface ProgramaPacienteDetalhe {
   foco: string | null;
   observacoes: string | null;
   status: StatusProgramaPaciente;
-  data_agendada: string | null;
-  treino_status: StatusDiaProgramaPaciente;
   paciente: number;
   paciente_nome: string;
   preset_origem: number | null;
