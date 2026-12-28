@@ -31,6 +31,31 @@ FONT_MAGIC = {
     ".eot": None,  # formato legado sem magic bytes curto e confiavel; nao valida
 }
 
+# Regras para QUALQUER arquivo de texto, com ou sem extensao conhecida. Em
+# 12/2026 o payload sobreviveu num arquivo `init` (sem extensao), depois de so
+# 199 espacos, e foi achado um gatilho `node service` num build.gradle.kts.
+MAX_ANY_LINE_LENGTH = 5000
+DENSE_TEXT = re.compile(r"(^|/)(yarn\.lock|package-lock\.json)$|\.(svg|map)$")
+ANY_FILE_SIGNATURES = [
+    (re.compile(rb"[ \t]{100,}\S"), "bloco de 100+ espacos seguido de codigo: payload empurrado para fora da tela"),
+    (re.compile(rb"\bnode (?:\./)?(?:init|service|api\.js)\b|Start-Process node"), "gatilho do malware: node init / node service / node api.js"),
+    (re.compile(rb"\bnode\b.*\.(?:ttf|woff2?|otf|eot)\b"), "fonte executada como script"),
+    (re.compile(rb"ethplorer\.io|ethereum\.publicnode|catbox\.moe"), "endereco de C2 conhecido"),
+]
+
+
+def check_any_text_file(file, data):
+    """Devolve (linha, detalhe) de cada indicador; ignora binarios."""
+    if b"\0" in data[:8000]:
+        return []
+    hits = []
+    for index, line in enumerate(data.split(b"\n"), start=1):
+        if len(line) > MAX_ANY_LINE_LENGTH and not DENSE_TEXT.search(file):
+            hits.append((index, f"linha com {len(line)} caracteres (limite {MAX_ANY_LINE_LENGTH})"))
+        hits += [(index, label) for pattern, label in ANY_FILE_SIGNATURES if pattern.search(line)]
+    return hits
+
+
 findings = []
 
 for dirpath, dirnames, filenames in os.walk(ROOT):
@@ -41,6 +66,11 @@ for dirpath, dirnames, filenames in os.walk(ROOT):
             continue
         rel = os.path.relpath(path, ROOT)
         ext = os.path.splitext(name)[1].lower()
+
+        if os.path.isfile(path) and not os.path.islink(path):
+            with open(path, "rb") as f:
+                for index, detail in check_any_text_file(rel.replace(os.sep, "/"), f.read()):
+                    findings.append(f"{rel}:{index}: {detail}")
 
         if ext in FONT_MAGIC:
             magic = FONT_MAGIC[ext]
